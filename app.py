@@ -1,21 +1,15 @@
 import streamlit as st
 from defence_news import CATEGORY_QUERIES, fetch_news, filter_and_rank
 
-
-# =========================================================
-# PAGE CONFIG
-# =========================================================
-
 st.set_page_config(
     page_title="Defence Intelligence News Scanner",
     page_icon="🛡️",
     layout="wide"
 )
 
-
-# =========================================================
-# CUSTOM CSS
-# =========================================================
+# ---------------------------------------------------------
+# PAGE STYLE
+# ---------------------------------------------------------
 
 st.markdown("""
 <style>
@@ -24,316 +18,345 @@ st.markdown("""
     background-color: #0b0f0d;
 }
 
-section[data-testid="stSidebar"] {
-    background-color: #111713;
+.capability-button {
+    padding: 15px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    border: 1px solid #39433c;
+    background-color: #151b17;
 }
 
 .news-card {
-    padding: 18px;
+    padding: 20px;
     border-radius: 10px;
     background-color: #151b17;
     border: 1px solid #303830;
     margin-bottom: 15px;
 }
 
-.news-title {
-    font-size: 20px;
-    font-weight: 600;
-}
-
-.news-source {
-    color: #8e9a91;
-    font-size: 13px;
-}
-
 </style>
 """, unsafe_allow_html=True)
 
 
-# =========================================================
-# TITLE
-# =========================================================
+# ---------------------------------------------------------
+# HEADER
+# ---------------------------------------------------------
 
 st.title("🛡️ Defence Intelligence News Scanner")
 
 st.write(
-    "Worldwide open-source defence news monitoring."
+    "Select the defence capability areas you want to monitor."
 )
 
 st.divider()
 
 
-# =========================================================
-# SIDEBAR
-# =========================================================
+# ---------------------------------------------------------
+# SESSION STATE
+# ---------------------------------------------------------
 
-with st.sidebar:
+if "selected_categories" not in st.session_state:
+    st.session_state.selected_categories = []
 
-    st.header("🔎 Search Configuration")
-
-    st.write(
-        "Select the defence capabilities you want to monitor:"
-    )
-
-    st.divider()
+if "articles" not in st.session_state:
+    st.session_state.articles = []
 
 
-    # -----------------------------------------------------
-    # CAPABILITY SELECTION
-    # -----------------------------------------------------
+# ---------------------------------------------------------
+# CAPABILITY SELECTION
+# ---------------------------------------------------------
 
-    selected_categories = []
+st.subheader("Defence Capability")
 
-    for category in CATEGORY_QUERIES.keys():
+st.caption(
+    "Click the capabilities you want to include in the scan."
+)
 
-        selected = st.checkbox(
-            category,
-            value=category in [
-                "Land Vehicles",
-                "UAS",
-                "C-UAS",
-                "Air Defence"
-            ],
-            key=f"category_{category}"
+
+categories = list(CATEGORY_QUERIES.keys())
+
+
+# Create three columns
+col1, col2, col3 = st.columns(3)
+
+
+for index, category in enumerate(categories):
+
+    if index % 3 == 0:
+        column = col1
+
+    elif index % 3 == 1:
+        column = col2
+
+    else:
+        column = col3
+
+
+    with column:
+
+        selected = category in st.session_state.selected_categories
+
+        button_text = (
+            f"✅ {category}"
+            if selected
+            else f"＋ {category}"
         )
 
-        if selected:
-            selected_categories.append(category)
+
+        if st.button(
+            button_text,
+            key=f"capability_{category}",
+            use_container_width=True
+        ):
+
+            if category in st.session_state.selected_categories:
+
+                st.session_state.selected_categories.remove(
+                    category
+                )
+
+            else:
+
+                st.session_state.selected_categories.append(
+                    category
+                )
+
+            st.rerun()
 
 
-    st.divider()
+# ---------------------------------------------------------
+# SELECT ALL / CLEAR
+# ---------------------------------------------------------
+
+col_a, col_b = st.columns(2)
 
 
-    # -----------------------------------------------------
-    # TIME RANGE
-    # -----------------------------------------------------
+with col_a:
 
-    st.subheader("Time Window")
+    if st.button(
+        "Select All",
+        use_container_width=True
+    ):
 
-    hours = st.select_slider(
+        st.session_state.selected_categories = categories
 
-        "Search back",
+        st.rerun()
 
-        options=[
+
+with col_b:
+
+    if st.button(
+        "Clear Selection",
+        use_container_width=True
+    ):
+
+        st.session_state.selected_categories = []
+
+        st.rerun()
+
+
+# ---------------------------------------------------------
+# CURRENT SELECTION
+# ---------------------------------------------------------
+
+st.divider()
+
+if st.session_state.selected_categories:
+
+    st.write(
+        "**Selected:** "
+        +
+        ", ".join(
+            st.session_state.selected_categories
+        )
+    )
+
+else:
+
+    st.warning(
+        "No defence capabilities selected."
+    )
+
+
+# ---------------------------------------------------------
+# SEARCH SETTINGS
+# ---------------------------------------------------------
+
+st.divider()
+
+st.subheader("Search Settings")
+
+col1, col2 = st.columns(2)
+
+
+with col1:
+
+    hours = st.selectbox(
+        "Search period",
+        [
             6,
             12,
             24,
             48,
             72,
-            96,
             168
         ],
-
-        value=48,
-
+        index=3,
         format_func=lambda x:
-            f"{x} hours"
+            f"Last {x} hours"
     )
 
 
-    st.divider()
+with col2:
 
-
-    # -----------------------------------------------------
-    # NUMBER OF RESULTS
-    # -----------------------------------------------------
-
-    st.subheader("Results")
-
-    max_articles = st.slider(
-
-        "Maximum articles",
-
-        min_value=10,
-
-        max_value=100,
-
-        value=50,
-
-        step=10
+    max_articles = st.selectbox(
+        "Maximum results",
+        [
+            10,
+            25,
+            50,
+            75,
+            100
+        ],
+        index=2
     )
 
 
-    st.divider()
+# ---------------------------------------------------------
+# SCAN
+# ---------------------------------------------------------
+
+st.divider()
 
 
-    # -----------------------------------------------------
-    # SCAN BUTTON
-    # -----------------------------------------------------
+if st.button(
+    "🔎 SCAN WORLDWIDE DEFENCE NEWS",
+    type="primary",
+    use_container_width=True
+):
 
-    scan = st.button(
+    if not st.session_state.selected_categories:
 
-        "🔎 SCAN NEWS",
-
-        type="primary",
-
-        use_container_width=True
-    )
-
-
-# =========================================================
-# NO CATEGORY SELECTED
-# =========================================================
-
-if not selected_categories:
-
-    st.warning(
-        "Select at least one defence capability from the "
-        "sidebar."
-    )
-
-    st.stop()
-
-
-# =========================================================
-# SESSION STATE
-# =========================================================
-
-if "articles" not in st.session_state:
-
-    st.session_state.articles = []
-
-
-# =========================================================
-# RUN SEARCH
-# =========================================================
-
-if scan:
-
-    with st.spinner(
-        "Scanning worldwide defence news..."
-    ):
-
-        articles = fetch_news(
-
-            selected_categories,
-
-            hours
+        st.error(
+            "Please select at least one capability."
         )
 
-        articles = filter_and_rank(
+    else:
 
-            articles,
+        with st.spinner(
+            "Scanning worldwide defence news..."
+        ):
 
-            selected_categories
-        )
+            raw_articles = fetch_news(
 
-        st.session_state.articles = articles
+                st.session_state.selected_categories,
+
+                hours
+            )
+
+            st.session_state.articles = filter_and_rank(
+
+                raw_articles,
+
+                st.session_state.selected_categories
+            )
 
 
-# =========================================================
+# ---------------------------------------------------------
 # RESULTS
-# =========================================================
+# ---------------------------------------------------------
 
-articles = st.session_state.articles
+if st.session_state.articles:
 
+    st.divider()
 
-if not articles:
+    st.subheader("📊 Scan Results")
 
-    st.info(
-        "Select your capability areas and press "
-        "'SCAN NEWS' to search the latest defence news."
-    )
-
-    st.stop()
+    articles = st.session_state.articles[
+        :max_articles
+    ]
 
 
-articles = articles[:max_articles]
+    col1, col2, col3 = st.columns(3)
 
 
-# =========================================================
-# SUMMARY
-# =========================================================
-
-st.subheader("📊 Intelligence Scan")
-
-col1, col2, col3 = st.columns(3)
-
-col1.metric(
-    "Articles",
-    len(articles)
-)
-
-col2.metric(
-    "Capabilities",
-    len(selected_categories)
-)
-
-col3.metric(
-    "Sources",
-    len(
-        set(
-            article["source"]
-            for article in articles
+    with col1:
+        st.metric(
+            "Articles",
+            len(articles)
         )
-    )
-)
 
 
-st.divider()
+    with col2:
+        st.metric(
+            "Capabilities",
+            len(
+                st.session_state.selected_categories
+            )
+        )
 
 
-# =========================================================
-# ACTIVE SEARCH
-# =========================================================
-
-st.write(
-    "**Active search:** "
-    +
-    ", ".join(selected_categories)
-)
-
-
-st.divider()
+    with col3:
+        st.metric(
+            "Sources",
+            len(
+                set(
+                    article["source"]
+                    for article in articles
+                )
+            )
+        )
 
 
-# =========================================================
-# DISPLAY ARTICLES
-# =========================================================
-
-for article in articles:
-
-    categories = ", ".join(
-        article["categories"]
-    )
+    st.divider()
 
 
-    st.markdown(
+    # -----------------------------------------------------
+    # NEWS
+    # -----------------------------------------------------
 
-        f"""
-        <div class="news-card">
+    for article in articles:
 
-        <div class="news-title">
-        {article["title"]}
-        </div>
+        capability = ", ".join(
+            article["categories"]
+        )
 
-        <br>
 
-        <div class="news-source">
-        {article["source"]}
-        •
-        {article["published"].strftime(
-            "%d %b %Y %H:%M UTC"
-        )}
-        </div>
+        st.markdown(
 
-        <br>
+            f"""
+            <div class="news-card">
 
-        <b>Capability:</b> {categories}
+            <h3>
+            {article["title"]}
+            </h3>
 
-        <br><br>
+            <small>
+            {article["source"]}
+            •
+            {article["published"].strftime(
+                "%d %b %Y %H:%M UTC"
+            )}
+            </small>
 
-        {article["summary"]}
+            <br><br>
 
-        <br><br>
+            <b>Capability:</b>
+            {capability}
 
-        <a href="{article["link"]}"
-           target="_blank">
-           Read original article ↗
-        </a>
+            <br><br>
 
-        </div>
-        """,
+            {article["summary"]}
 
-        unsafe_allow_html=True
-    )
+            <br><br>
+
+            <a href="{article["link"]}"
+               target="_blank">
+               Read original article ↗
+            </a>
+
+            </div>
+            """,
+
+            unsafe_allow_html=True
+        )
