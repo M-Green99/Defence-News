@@ -1,23 +1,16 @@
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
-
 from urllib.parse import quote
+import re
+import time
 
 import feedparser
 import requests
 
-import re
-import time
-
-
-# =========================================================
-# DEFENCE CAPABILITY CATEGORIES
-# =========================================================
 
 CATEGORY_QUERIES = {
 
     "Land Vehicles": [
-
         '"armoured vehicle"',
         '"armored vehicle"',
         '"combat vehicle"',
@@ -30,12 +23,10 @@ CATEGORY_QUERIES = {
         '"uncrewed ground vehicle"',
         '"UGV"',
         '"military vehicle"',
-        '"turret"
-
+        '"turret"'
     ],
 
     "UAS": [
-
         '"uncrewed aerial system"',
         '"unmanned aerial system"',
         '"UAS"',
@@ -44,12 +35,10 @@ CATEGORY_QUERIES = {
         '"military drone"',
         '"uncrewed aircraft"',
         '"loitering munition"',
-        '"loitering weapon"
-
+        '"loitering weapon"'
     ],
 
     "C-UAS": [
-
         '"counter-UAS"',
         '"counter UAS"',
         '"counter-drone"',
@@ -58,13 +47,10 @@ CATEGORY_QUERIES = {
         '"drone defence"',
         '"drone defense"',
         '"anti-drone"',
-        '"drone detection"',
-        '"drone defeat"
-
+        '"drone detection"'
     ],
 
     "Air Defence": [
-
         '"air defence"',
         '"air defense"',
         '"SHORAD"',
@@ -75,24 +61,20 @@ CATEGORY_QUERIES = {
         '"surface-to-air missile"',
         '"SAM"',
         '"air defence system"',
-        '"air defense system"
-
+        '"air defense system"'
     ],
 
     "Electronic Warfare": [
-
         '"electronic warfare"',
         '"electronic attack"',
         '"electronic support"',
         '"electronic protection"',
         '"jamming"',
         '"electronic warfare system"',
-        '"EW system"
-
+        '"EW system"'
     ],
 
     "Sensors & Radar": [
-
         '"military radar"',
         '"air surveillance radar"',
         '"ground surveillance radar"',
@@ -101,12 +83,10 @@ CATEGORY_QUERIES = {
         '"passive sensing"',
         '"radar system"',
         '"defence radar"',
-        '"defense radar"
-
+        '"defense radar"'
     ],
 
     "Command & Control": [
-
         '"command and control" defence',
         '"command and control" defense',
         '"C2" military',
@@ -115,12 +95,10 @@ CATEGORY_QUERIES = {
         '"command centre" military',
         '"command center" military',
         '"integrated air defence"',
-        '"integrated air defense"
-
+        '"integrated air defense"'
     ],
 
     "Missiles & Weapons": [
-
         '"defence missile"',
         '"defense missile"',
         '"air-to-air missile"',
@@ -130,12 +108,10 @@ CATEGORY_QUERIES = {
         '"precision strike"',
         '"munition"',
         '"guided weapon"',
-        '"missile system"
-
+        '"missile system"'
     ],
 
     "Maritime": [
-
         '"naval defence"',
         '"naval defense"',
         '"warship"',
@@ -145,12 +121,10 @@ CATEGORY_QUERIES = {
         '"uncrewed surface vessel"',
         '"USV"',
         '"maritime patrol"',
-        '"naval drone"
-
+        '"naval drone"'
     ],
 
     "Space & ISR": [
-
         '"military satellite"',
         '"space defence"',
         '"space defense"',
@@ -158,12 +132,10 @@ CATEGORY_QUERIES = {
         '"military ISR"',
         '"earth observation"',
         '"space surveillance"',
-        '"military space"
-
+        '"military space"'
     ],
 
     "Autonomy & AI": [
-
         '"military AI"',
         '"defence AI"',
         '"defense AI"',
@@ -173,12 +145,10 @@ CATEGORY_QUERIES = {
         '"autonomous system"',
         '"AI-enabled defence"',
         '"AI-enabled defense"',
-        '"military artificial intelligence"
-
+        '"military artificial intelligence"'
     ],
 
     "Defence Industry": [
-
         '"defence industry"',
         '"defense industry"',
         '"defence contract"',
@@ -188,61 +158,32 @@ CATEGORY_QUERIES = {
         '"defense procurement"',
         '"defence spending"',
         '"defense spending"',
-        '"military contract"
-
+        '"military contract"'
     ]
-
 }
 
-
-# =========================================================
-# HTTP SETTINGS
-# =========================================================
 
 HEADERS = {
-
-    "User-Agent":
-        "DefenceNewsScanner/1.0 "
-        "(open-source defence news monitoring tool)"
-
+    "User-Agent": "DefenceNewsScanner/1.0"
 }
 
-
-# =========================================================
-# GOOGLE NEWS RSS URL
-# =========================================================
 
 def google_news_url(query):
 
     encoded_query = quote(query)
 
     return (
-
         "https://news.google.com/rss/search?"
-
         f"q={encoded_query}"
-
         "&hl=en-GB"
-
         "&gl=GB"
-
         "&ceid=GB:en"
-
     )
 
 
-# =========================================================
-# DATE PARSER
-# =========================================================
-
 def parse_date(entry):
 
-    for key in [
-
-        "published",
-        "updated"
-
-    ]:
+    for key in ["published", "updated"]:
 
         value = entry.get(key)
 
@@ -250,12 +191,9 @@ def parse_date(entry):
 
             try:
 
-                date = parsedate_to_datetime(
-                    value
-                )
+                date = parsedate_to_datetime(value)
 
                 if date.tzinfo is None:
-
                     date = date.replace(
                         tzinfo=timezone.utc
                     )
@@ -265,46 +203,14 @@ def parse_date(entry):
                 )
 
             except Exception:
-
                 pass
 
+    return datetime.now(timezone.utc)
 
-    for key in [
-
-        "published_parsed",
-        "updated_parsed"
-
-    ]:
-
-        value = entry.get(key)
-
-        if value:
-
-            try:
-
-                return datetime(
-                    *value[:6],
-                    tzinfo=timezone.utc
-                )
-
-            except Exception:
-
-                pass
-
-
-    return datetime.now(
-        timezone.utc
-    )
-
-
-# =========================================================
-# CLEAN ARTICLE TEXT
-# =========================================================
 
 def clean_html(text):
 
     if not text:
-
         return ""
 
     text = re.sub(
@@ -322,20 +228,11 @@ def clean_html(text):
     return text.strip()
 
 
-# =========================================================
-# SOURCE NAME
-# =========================================================
-
 def get_source(entry):
 
-    source = entry.get(
-        "source"
-    )
+    source = entry.get("source")
 
-    if isinstance(
-        source,
-        dict
-    ):
+    if isinstance(source, dict):
 
         return source.get(
             "title",
@@ -345,107 +242,62 @@ def get_source(entry):
     return "Unknown Source"
 
 
-# =========================================================
-# BUILD SEARCH QUERY
-# =========================================================
-
 def build_query(category):
 
-    terms = CATEGORY_QUERIES[
-        category
-    ]
+    terms = CATEGORY_QUERIES[category]
 
-    query = " OR ".join(
-        terms
-    )
+    query = " OR ".join(terms)
 
     defence_context = (
-
         "military OR "
         "defence OR "
         "defense OR "
         "armed forces OR "
         "NATO"
-
     )
 
     return (
-
-        f"({query}) "
-        f"AND ({defence_context})"
-
+        f"({query}) AND "
+        f"({defence_context})"
     )
 
 
-# =========================================================
-# FETCH NEWS
-# =========================================================
-
-def fetch_news(
-    categories,
-    hours=48
-):
+def fetch_news(categories, hours=48):
 
     cutoff = (
-
-        datetime.now(
-            timezone.utc
-        )
-
+        datetime.now(timezone.utc)
         -
-
-        timedelta(
-            hours=hours
-        )
-
+        timedelta(hours=hours)
     )
-
 
     results = []
 
-
     for category in categories:
 
-        query = build_query(
-            category
-        )
+        query = build_query(category)
 
-        url = google_news_url(
-            query
-        )
-
+        url = google_news_url(query)
 
         try:
 
             response = requests.get(
-
                 url,
-
                 headers=HEADERS,
-
                 timeout=15
-
             )
 
             response.raise_for_status()
-
 
             feed = feedparser.parse(
                 response.content
             )
 
-
             for entry in feed.entries:
 
-                published = parse_date(
-                    entry
-                )
-
+                published = parse_date(entry)
 
                 if published < cutoff:
-
                     continue
-
 
                 title = clean_html(
                     entry.get(
@@ -454,7 +306,6 @@ def fetch_news(
                     )
                 )
 
-
                 summary = clean_html(
                     entry.get(
                         "summary",
@@ -462,116 +313,65 @@ def fetch_news(
                     )
                 )
 
-
                 link = entry.get(
                     "link",
                     ""
                 )
 
-
-                source = get_source(
-                    entry
-                )
-
+                source = get_source(entry)
 
                 if not title or not link:
-
                     continue
-
 
                 results.append({
 
-                    "title":
-                        title,
+                    "title": title,
 
-                    "summary":
-                        summary,
+                    "summary": summary,
 
-                    "link":
-                        link,
+                    "link": link,
 
-                    "source":
-                        source,
+                    "source": source,
 
-                    "published":
-                        published,
+                    "published": published,
 
-                    "categories":
-                        [category],
+                    "categories": [category],
 
-                    "score":
-                        0
-
+                    "score": 0
                 })
 
-
-            time.sleep(
-                0.2
-            )
-
+            time.sleep(0.2)
 
         except Exception:
-
             continue
-
 
     return results
 
 
-# =========================================================
-# SCORE ARTICLE
-# =========================================================
-
-def score_article(
-    article
-):
+def score_article(article):
 
     text = (
-
         article["title"]
-
         +
-
         " "
-
         +
-
         article["summary"]
-
     ).lower()
 
+    title = article["title"].lower()
 
     score = 0
 
-
-    # -----------------------------------------------------
-    # FRESHNESS
-    # -----------------------------------------------------
-
     age_hours = (
-
-        datetime.now(
-            timezone.utc
-        )
-
+        datetime.now(timezone.utc)
         -
-
         article["published"]
-
     ).total_seconds() / 3600
-
 
     score += max(
         0,
-        int(
-            48 - age_hours
-        )
+        int(48 - age_hours)
     )
-
-
-    # -----------------------------------------------------
-    # IMPORTANT DEFENCE EVENTS
-    # -----------------------------------------------------
 
     important_terms = [
 
@@ -595,22 +395,10 @@ def score_article(
 
     ]
 
-
-    title = article[
-        "title"
-    ].lower()
-
-
     for term in important_terms:
 
         if term in title:
-
             score += 5
-
-
-    # -----------------------------------------------------
-    # DEFENCE RELEVANCE
-    # -----------------------------------------------------
 
     defence_terms = [
 
@@ -625,20 +413,13 @@ def score_article(
 
     ]
 
-
     for term in defence_terms:
 
         if term in text:
-
             score += 2
-
 
     return score
 
-
-# =========================================================
-# DEDUPLICATE AND RANK
-# =========================================================
 
 def filter_and_rank(
     articles,
@@ -647,91 +428,56 @@ def filter_and_rank(
 
     merged = {}
 
-
     for article in articles:
 
         key = re.sub(
-
             r"[^a-z0-9]+",
-
             " ",
-
             article["title"].lower()
-
         ).strip()
-
 
         if key in merged:
 
             existing = merged[key]
 
-
-            existing[
-                "categories"
-            ] = sorted(
-
+            existing["categories"] = sorted(
                 set(
-
-                    existing[
-                        "categories"
-                    ]
-
+                    existing["categories"]
                     +
-
-                    article[
-                        "categories"
-                    ]
-
+                    article["categories"]
                 )
-
             )
 
-
-            if len(
-                article["summary"]
-            ) > len(
+            if len(article["summary"]) > len(
                 existing["summary"]
             ):
 
-                existing[
-                    "summary"
-                ] = article[
-                    "summary"
-                ]
-
+                existing["summary"] = (
+                    article["summary"]
+                )
 
         else:
 
             merged[key] = article
 
-
     output = list(
         merged.values()
     )
 
-
     for article in output:
 
-        article[
-            "score"
-        ] = score_article(
+        article["score"] = score_article(
             article
         )
-
 
     output.sort(
 
         key=lambda x: (
-
             x["score"],
-
             x["published"]
-
         ),
 
         reverse=True
-
     )
-
 
     return output
